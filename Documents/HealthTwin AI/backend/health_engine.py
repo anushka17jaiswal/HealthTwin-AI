@@ -1,7 +1,12 @@
+
 from datetime import datetime, timedelta
 from chatbot import generate_health_recommendation
 
+
 def calculate_bmi(weight, height):
+    if weight <= 0 or height <= 0:
+        raise ValueError("Weight and height must be greater than zero")
+
     height_m = height / 100
     return round(weight / (height_m * height_m), 1)
 
@@ -18,6 +23,9 @@ def bmi_status(bmi):
 
 
 def calculate_bmr(weight, height, age, gender):
+    if weight <= 0 or height <= 0 or age <= 0:
+        raise ValueError("Invalid weight, height or age")
+
     gender = gender.lower()
 
     if gender == "male":
@@ -46,122 +54,132 @@ def calculate_health_score(bmi, sleep, water):
     if sleep < 7:
         score -= 10
         recommendations.append(
-            "😴 Try sleeping 7-8 hours every night."
+            "😴 Try maintaining 7-9 hours of sleep every night."
         )
 
     if water < 2:
         score -= 10
         recommendations.append(
-            "💧 Increase your daily water intake."
+            "💧 Consider increasing your daily water intake."
         )
 
     if bmi < 18.5:
         score -= 10
         recommendations.append(
-            "🥗 Increase healthy protein intake."
+            "🥗 Focus on balanced meals and adequate nutrition."
         )
 
-    elif bmi > 25:
+    elif bmi >= 25:
         score -= 10
         recommendations.append(
-            "🏃 Exercise at least 30 minutes daily."
+            "🏃 Include regular physical activity in your routine."
         )
 
-    return score, recommendations
+    return max(0, score), recommendations
 
 
 def predict_period(last_period, cycle_length):
 
-    if last_period == "":
+    if not last_period:
         return "Not Applicable"
 
     try:
+        cycle_length = int(cycle_length)
 
-        next_date = (
-            datetime.strptime(last_period, "%Y-%m-%d")
-            + timedelta(days=cycle_length)
+        if cycle_length < 1 or cycle_length > 90:
+            return "Invalid Cycle Length"
+
+        last_date = datetime.strptime(
+            last_period, "%Y-%m-%d"
         )
+
+        next_date = last_date + timedelta(days=cycle_length)
 
         return next_date.strftime("%d %b %Y")
 
-    except:
+    except (ValueError, TypeError):
         return "Invalid Date"
 
 
 def analyze_health(data):
 
-    bmi = calculate_bmi(
-        data.weight,
-        data.height
-    )
+    weight = data.weight
+    height = data.height
+    age = data.age
+    gender = data.gender.lower()
+    sleep = data.sleep
+    water = data.water
+
+    if weight <= 0 or height <= 0 or age <= 0:
+        raise ValueError("Please enter valid health details")
+
+    if sleep < 0 or water < 0:
+        raise ValueError("Sleep and water cannot be negative")
+
+    bmi = calculate_bmi(weight, height)
 
     status = bmi_status(bmi)
 
     bmr = calculate_bmr(
-        data.weight,
-        data.height,
-        data.age,
-        data.gender
+        weight,
+        height,
+        age,
+        gender
     )
 
     tdee = calculate_tdee(bmr)
 
-    protein = calculate_protein(data.weight)
+    protein = calculate_protein(weight)
 
-    water_goal = calculate_water(data.weight)
+    water_goal = calculate_water(weight)
 
     score, recommendations = calculate_health_score(
         bmi,
-        data.sleep,
-        data.water
+        sleep,
+        water
     )
 
-    if (
-        data.gender.lower() == "female"
-        and data.lastPeriod != ""
-    ):
-
+    if gender == "female" and data.lastPeriod:
         next_period = predict_period(
             data.lastPeriod,
             data.cycleLength
         )
-
     else:
-
         next_period = "Not Applicable"
-    ai_recommendation = generate_health_recommendation(
-    bmi=bmi,
-    health_score=score,
-    calories=tdee,
-    protein=protein,
-    water_goal=water_goal,
-    sleep=data.sleep,
-    next_period=next_period
-)
+
+    # AI recommendation with fallback
+
+    try:
+        ai_recommendation = generate_health_recommendation(
+            bmi=bmi,
+            health_score=score,
+            calories=tdee,
+            protein=protein,
+            water_goal=water_goal,
+            sleep=sleep,
+            next_period=next_period
+        )
+
+    except Exception as e:
+        print("AI Recommendation Error:", str(e))
+
+        ai_recommendation = (
+            "Your health analysis is ready. "
+            "Maintain a balanced diet, stay hydrated "
+            "and follow a consistent sleep schedule."
+        )
 
     return {
-
         "health_score": score,
-
         "bmi": bmi,
-
         "bmi_status": status,
-
         "bmr": bmr,
-
         "daily_calories": tdee,
-
         "protein_goal": protein,
-
         "water_goal": water_goal,
-
-        "sleep": data.sleep,
-
-        "water": data.water,
-
+        "sleep": sleep,
+        "water": water,
         "next_period": next_period,
         "ai_recommendation": ai_recommendation,
-
         "recommendations": recommendations
-
     }
