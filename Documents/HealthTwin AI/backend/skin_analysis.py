@@ -1,62 +1,95 @@
+
 import os
 import base64
+import mimetypes
 from openai import OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
 
+api_key = os.getenv("OPENROUTER_API_KEY")
+
+if not api_key:
+    raise ValueError("OPENROUTER_API_KEY is missing")
+
 client = OpenAI(
-    api_key=os.getenv("OPENROUTER_API_KEY"),
+    api_key=api_key,
     base_url="https://openrouter.ai/api/v1",
 )
 
 
 def analyze_skin(image_path):
 
-    mime_type = "image/png" if image_path.lower().endswith(".png") else "image/jpeg"
+    if not os.path.exists(image_path):
+        raise FileNotFoundError("Skin image not found")
+
+    mime_type, _ = mimetypes.guess_type(image_path)
+
+    if mime_type not in ["image/jpeg", "image/png", "image/webp"]:
+        raise ValueError("Only JPG, PNG and WEBP images are supported")
 
     with open(image_path, "rb") as image:
         base64_image = base64.b64encode(image.read()).decode("utf-8")
 
+    prompt = """
+You are HealthTwin AI, a friendly cosmetic skincare assistant.
+
+Analyze only visible, non-medical cosmetic characteristics
+of the uploaded skin image.
+
+You are allowed to describe:
+- Clearly visible pimples or acne-like spots
+- Visible pigmentation or dark spots
+- Visible redness
+- Visible under-eye darkness
+- General appearance of skin texture
+
+Important rules:
+- Do not identify the person.
+- Do not infer age, ethnicity, identity or other personal traits.
+- Do not diagnose diseases or medical conditions.
+- Do not claim to detect oiliness or hydration unless clearly
+  observable. Say "Cannot determine from image" when uncertain.
+- Do not invent observations.
+- Give gentle, general skincare suggestions.
+- If the image is unclear, ask for a clearer image.
+
+Return your response in this format:
+
+SKIN OBSERVATION:
+ACNE / VISIBLE SPOTS:
+PIGMENTATION:
+UNDER-EYE APPEARANCE:
+REDNESS:
+SKIN TEXTURE:
+
+GENERAL SKINCARE RECOMMENDATIONS:
+1.
+2.
+3.
+4.
+
+DISCLAIMER:
+This is a general cosmetic observation, not a medical diagnosis.
+"""
+
     completion = client.chat.completions.create(
         model="openai/gpt-4o",
-        max_tokens=500,
+        max_tokens=700,
+        temperature=0.3,
         messages=[
             {
                 "role": "user",
                 "content": [
                     {
                         "type": "text",
-                        "text": """
-You are HealthTwin AI, a cosmetic skin care assistant.
-
-Describe only visible cosmetic skin features in the image.
-Do not diagnose medical conditions or diseases.
-
-Provide general skincare observations and non-medical
-skincare suggestions.
-
-Use this format:
-
-Skin Score: __/100
-
-Acne:
-Pigmentation:
-Dark Circles:
-Oiliness:
-Hydration:
-
-Recommendations:
-1.
-2.
-3.
-4.
-"""
+                        "text": prompt
                     },
                     {
                         "type": "image_url",
                         "image_url": {
-                            "url": f"data:{mime_type};base64,{base64_image}"
+                            "url": f"data:{mime_type};base64,{base64_image}",
+                            "detail": "high"
                         }
                     }
                 ]
@@ -64,4 +97,9 @@ Recommendations:
         ]
     )
 
-    return completion.choices[0].message.content
+    result = completion.choices[0].message.content
+
+    if not result:
+        raise ValueError("AI returned an empty response")
+
+    return result
