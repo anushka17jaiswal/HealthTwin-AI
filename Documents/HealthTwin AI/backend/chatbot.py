@@ -14,7 +14,7 @@ def ask_health_ai(message):
 
     completion = client.chat.completions.create(
 
-       model="openai/gpt-oss-20b:free",
+       model="openai/gpt-oss-20b",
 
         messages=[
             {
