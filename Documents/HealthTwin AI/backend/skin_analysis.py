@@ -74,7 +74,7 @@ This is a general cosmetic observation, not a medical diagnosis.
 """
 
     completion = client.chat.completions.create(
-        model="openai/gpt-4o",
+      model="google/gemini-2.5-flash",
         max_tokens=700,
         temperature=0.3,
         messages=[
