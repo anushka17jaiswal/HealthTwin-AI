@@ -18,7 +18,7 @@ def analyze_skin(image_path):
 
     completion = client.chat.completions.create(
 
-        model="google/gemini-2.5-flash",
+        model="openai/gpt-4o",
 
         max_tokens=300,
 
