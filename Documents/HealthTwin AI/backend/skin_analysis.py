@@ -13,15 +13,14 @@ client = OpenAI(
 
 def analyze_skin(image_path):
 
+    mime_type = "image/png" if image_path.lower().endswith(".png") else "image/jpeg"
+
     with open(image_path, "rb") as image:
         base64_image = base64.b64encode(image.read()).decode("utf-8")
 
     completion = client.chat.completions.create(
-
         model="openai/gpt-4o",
-
-        max_tokens=300,
-
+        max_tokens=500,
         messages=[
             {
                 "role": "user",
@@ -29,13 +28,15 @@ def analyze_skin(image_path):
                     {
                         "type": "text",
                         "text": """
-You are HealthTwin AI Skin Analyzer.
+You are HealthTwin AI, a cosmetic skin care assistant.
 
-Analyze only visible skin features from the uploaded face image.
+Describe only visible cosmetic skin features in the image.
+Do not diagnose medical conditions or diseases.
 
-Do NOT diagnose any disease.
+Provide general skincare observations and non-medical
+skincare suggestions.
 
-Return your answer in this exact format:
+Use this format:
 
 Skin Score: __/100
 
@@ -46,16 +47,16 @@ Oiliness:
 Hydration:
 
 Recommendations:
-• Recommendation 1
-• Recommendation 2
-• Recommendation 3
-• Recommendation 4
+1.
+2.
+3.
+4.
 """
                     },
                     {
                         "type": "image_url",
                         "image_url": {
-                            "url": f"data:image/jpeg;base64,{base64_image}"
+                            "url": f"data:{mime_type};base64,{base64_image}"
                         }
                     }
                 ]
